@@ -1,0 +1,53 @@
+-- Gramatyka luźnegoC. Reguły oznaczone etapem z CLAUDE.md (sekcja 5).
+
+entrypoints Program ;
+Prog.       Program ::= [Stmt] ;
+
+-- ===== Typy =====
+TInt.       Type ::= "liczba" ;
+TBool.      Type ::= "logika" ;
+
+-- ===== Instrukcje =====
+Blk.        Block ::= "{" [Stmt] "}" ;
+separator   Stmt "" ;
+
+SEmpty.     Stmt ::= ";" ;
+SBlock.     Stmt ::= Block ;
+SDecl.      Stmt ::= Type [Item] ";" ;
+SAss.       Stmt ::= Expr "=" Expr ";" ;
+SIf.        Stmt ::= "jak" "(" Expr ")" Block Else ;
+SWhile.     Stmt ::= "póki" "mamy" "(" Expr ")" Block ;
+SPrint.     Stmt ::= "wypisz" "(" [Expr] ")" ";" ;
+
+NoInit.     Item ::= Ident ;
+Init.       Item ::= Ident "=" Expr ;
+separator nonempty Item "," ;
+
+NoElse.     Else ::= ;
+ElseIf.     Else ::= "a" "jak" "(" Expr ")" Block Else ;
+ElseBr.     Else ::= "a" "jak" "nie" "to" Block ;
+
+-- ===== Wyrażenia =====
+EVar.       Expr7 ::= Ident ;
+EInt.       Expr7 ::= Integer ;
+ETrue.      Expr7 ::= "no" ;
+EFalse.     Expr7 ::= "nie" "no" ;
+
+ENeg.       Expr5 ::= "-" Expr5 ;
+ENot.       Expr5 ::= "!" Expr5 ;
+EMul.       Expr4 ::= Expr4 MulOp Expr5 ;
+EAdd.       Expr3 ::= Expr3 AddOp Expr4 ;
+ERel.       Expr2 ::= Expr3 RelOp Expr3 ;
+EAnd.       Expr1 ::= Expr2 "&&" Expr1 ;
+EOr.        Expr  ::= Expr1 "||" Expr ;
+
+coercions   Expr 7 ;
+separator   Expr "," ;
+
+Plus.  AddOp ::= "+" ;   Minus. AddOp ::= "-" ;
+Times. MulOp ::= "*" ;   Div.   MulOp ::= "/" ;   Mod. MulOp ::= "%" ;
+LTH.   RelOp ::= "<" ;   LE.    RelOp ::= "<=" ;  GTH. RelOp ::= ">" ;
+GE.    RelOp ::= ">=" ;  EQU.   RelOp ::= "==" ;  NE.  RelOp ::= "!=" ;
+
+comment "//" ;
+comment "/*" "*/" ;

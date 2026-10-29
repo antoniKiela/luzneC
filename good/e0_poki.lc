@@ -1,0 +1,6 @@
+// E0: słowa kluczowe z „ó” przechodzą przez lekser
+/* komentarz
+   wielowierszowy */
+liczba x = 1;
+póki mamy (nie no) { x = x + 1; }
+jak (x == 1) { ; } a jak (no) {} a jak nie to {}
