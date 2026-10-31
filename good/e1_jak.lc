@@ -1,0 +1,11 @@
+// E1: łańcuch jak / a jak / a jak nie to
+liczba x = 0;
+póki mamy (x < 4) {
+    jak (x == 0) { wypisz(0); }
+    a jak (x == 1) { wypisz(10); }
+    a jak (x == 2) { wypisz(20); }
+    a jak nie to { wypisz(no); }
+    x = x + 1;
+}
+jak (nie no) { wypisz(1); }
+jak (no) { wypisz(2); } a jak nie to { wypisz(3); }

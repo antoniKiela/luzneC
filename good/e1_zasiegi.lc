@@ -1,0 +1,12 @@
+// E1: bloki, przesłanianie, wartości domyślne
+liczba x = 1;
+logika b;
+liczba d;
+{
+    liczba x = x + 10;  // wartość początkowa widzi zewnętrzne x
+    wypisz(x);
+    d = 5;              // przypisanie do zmiennej spoza bloku zostaje
+}
+wypisz(x, b, d);
+liczba p = 2, q = p * 3;
+wypisz(q);

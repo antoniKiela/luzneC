@@ -1,0 +1,5 @@
+// komentarz jednowierszowy
+/* komentarz
+   wielowierszowy // z zagnieżdżonym */
+liczba x = 1; // po instrukcji
+wypisz(x /* w środku */ + 1);

@@ -1,5 +1,5 @@
 {-# OPTIONS_GHC -Wall #-}
--- Błędy typów i wykonania oraz ich formatowanie (CLAUDE.md, sekcja 8).
+-- Błędy typów i wykonania oraz ich formatowanie
 module Errors
   ( TypeError (..)
   , RuntimeError (..)

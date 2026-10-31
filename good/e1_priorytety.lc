@@ -1,0 +1,6 @@
+// E1: priorytety i łączność operatorów
+wypisz(1 + 2 * 3, (1 + 2) * 3, 10 - 4 - 3, 100 / 10 / 5);
+wypisz(-7 / 2, -7 % 2, 7 % -2, - -3);
+wypisz(1 + 2 < 4, 2 * 3 == 6, 1 != 1);
+wypisz(no || no && nie no, (no || no) && nie no, !nie no, !(1 < 2));
+wypisz(no == no, nie no != no);
