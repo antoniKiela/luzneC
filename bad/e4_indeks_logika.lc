@@ -1,0 +1,2 @@
+liczba[] t = nowa liczba[2];
+wypisz(t[no]);

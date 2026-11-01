@@ -1,0 +1,2 @@
+liczba[] t;
+funkcja(liczba[] -> liczba) r = rozmiar;

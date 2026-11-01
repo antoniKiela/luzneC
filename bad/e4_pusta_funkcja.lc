@@ -1,0 +1,6 @@
+// błąd wykonania: wywołanie elementu tablicy funkcji bez przypisanej funkcji
+liczba podwoj(liczba x) { oddaj 2 * x; }
+funkcja(liczba -> liczba)[] t = nowa funkcja(liczba -> liczba)[2];
+t[0] = podwoj;
+wypisz(t[0](5));
+wypisz(t[1](5));

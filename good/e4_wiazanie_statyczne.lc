@@ -1,0 +1,26 @@
+// Wiązanie statyczne i przesłanianie: globalne, lokalne, w blokach
+liczba x = 1;
+liczba f() { oddaj x; }
+nic g() { liczba x = 2; wypisz(f()); wypisz(x); }
+g();
+
+// funkcja widzi zmianę zmiennej, którą widziała przy definicji
+x = 10;
+wypisz(f());
+
+// przesłonięcie funkcji w bloku
+{
+    liczba f() { oddaj 20; }
+    wypisz(f());
+}
+wypisz(f());
+
+// parametr przesłania zmienną globalną, blok w ciele przesłania parametr
+liczba h(liczba x) {
+    {
+        liczba x = 30;
+        wypisz(x);
+    }
+    oddaj x;
+}
+wypisz(h(5), x);

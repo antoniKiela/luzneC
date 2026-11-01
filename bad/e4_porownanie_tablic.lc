@@ -1,0 +1,3 @@
+liczba[] t1 = nowa liczba[1];
+liczba[] t2 = nowa liczba[1];
+wypisz(t1 == t2);

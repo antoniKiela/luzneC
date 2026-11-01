@@ -1,0 +1,3 @@
+nic zeruj(liczba& x) { x = 0; }
+liczba[] t = nowa liczba[1];
+zeruj(t[0]);

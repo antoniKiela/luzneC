@@ -1,0 +1,2 @@
+liczba[] f() { oddaj nowa liczba[1]; }
+f()[0] = 1;

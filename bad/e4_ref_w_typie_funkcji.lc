@@ -1,0 +1,3 @@
+nic zwieksz(liczba& x) { x = x + 1; }
+nic zastosuj(funkcja(liczba -> nic) f) { f(1); }
+zastosuj(zwieksz);

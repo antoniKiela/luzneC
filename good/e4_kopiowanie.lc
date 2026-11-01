@@ -1,0 +1,26 @@
+// Tablice mają semantykę wartości: przypisanie i przekazanie kopiują
+liczba[] a1 = nowa liczba[2];
+liczba[] b1 = a1;
+b1[0] = 5;
+wypisz(a1[0], b1[0]);
+
+nic zmien(liczba[] t) { t[1] = 9; }
+zmien(a1);
+wypisz(a1[1]);
+
+nic zmienRef(liczba[]& t) { t[1] = 9; }
+zmienRef(a1);
+wypisz(a1[1]);
+
+// kopia wiersza tablicy tablic
+liczba[][] m = nowa liczba[][2];
+m[0] = nowa liczba[1];
+liczba[] w = m[0];
+w[0] = 1;
+m[1] = m[0];
+m[1][0] = 2;
+wypisz(m[0][0], m[1][0], w[0]);
+
+// wartości domyślne elementów
+logika[] l = nowa logika[2];
+wypisz(l[1], rozmiar(nowa liczba[][4][0]));

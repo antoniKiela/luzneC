@@ -13,7 +13,12 @@ import Errors
 import LuzneC.Abs
 
 -- Typy bez pozycji z AST, żeby można je było porównywać.
-data Ty = TyInt | TyBool | TyVoid | TyFun [ParamTy] Ty   -- funkcja: parametry, typ wyniku
+data Ty
+  = TyInt
+  | TyBool
+  | TyVoid
+  | TyArray Ty                -- tablica elementów danego typu
+  | TyFun [ParamTy] Ty        -- funkcja: parametry, typ wyniku
   deriving Eq
 
 -- Sposób przekazania jest częścią typu parametru.
@@ -44,6 +49,12 @@ fromType :: Type -> Ty
 fromType (TInt _)  = TyInt
 fromType (TBool _) = TyBool
 fromType (TVoid _) = TyVoid
+fromType (TArray _ t) = TyArray (fromType t)
+fromType (TFun _ params result) = TyFun (map fromArgType params) (fromType result)
+
+fromArgType :: ArgType -> ParamTy
+fromArgType (ValArgT _ t) = ByValue (fromType t)
+fromArgType (RefArgT _ t) = ByRef (fromType t)
 
 showTy :: Ty -> String
 showTy ty = "`" ++ name ty ++ "`"
@@ -51,6 +62,7 @@ showTy ty = "`" ++ name ty ++ "`"
     name TyInt  = "liczba"
     name TyBool = "logika"
     name TyVoid = "nic"
+    name (TyArray t) = name t ++ "[]"
     name (TyFun [] result)     = "funkcja(-> " ++ name result ++ ")"
     name (TyFun params result) =
       "funkcja(" ++ intercalate ", " (map param params) ++ " -> " ++ name result ++ ")"
@@ -60,6 +72,27 @@ showTy ty = "`" ++ name ty ++ "`"
 -- Typy, których wartości można wypisać i porównać przez `==`.
 isBasic :: Ty -> Bool
 isBasic ty = ty == TyInt || ty == TyBool
+
+-- Typ, który może mieć zmienna, parametr lub element tablicy:
+-- `nic` wolno użyć tylko jako typu wyniku funkcji.
+isValueTy :: Ty -> Bool
+isValueTy TyVoid              = False
+isValueTy (TyArray t)         = isValueTy t
+isValueTy (TyFun params result) =
+  all (isValueTy . paramTy) params && (result == TyVoid || isValueTy result)
+  where
+    paramTy (ByValue t) = t
+    paramTy (ByRef t)   = t
+isValueTy _                   = True
+
+checkValueTy :: BNFC'Position -> Ty -> TC ()
+checkValueTy pos ty = unless (isValueTy ty) $
+  typeError pos "typ `nic` może być tylko typem wyniku funkcji"
+
+-- `rozmiar` jest funkcją wbudowaną, dopóki jego nazwa nie zostanie przesłonięta.
+isSize :: Expr -> TC Bool
+isSize (EVar _ x@(Ident "rozmiar")) = asks (not . Map.member x . tenvTypes)
+isSize _                            = return False
 
 showIdent :: Ident -> String
 showIdent (Ident x) = "`" ++ x ++ "`"
@@ -106,14 +139,12 @@ checkStmt :: Stmt -> TC TEnv
 checkStmt (SEmpty _) = ask
 checkStmt (SBlock _ block) = checkBlock block >> ask
 checkStmt (SDecl pos t items) = do
-  when (fromType t == TyVoid) $ typeError pos "zmienna nie może mieć typu `nic`"
+  checkValueTy pos (fromType t)
   inSequence (checkItem (fromType t)) items
-checkStmt (SAss _ (EVar pos x) e) = do
-  ty <- lookupVar pos x
-  checkWritable pos x
+checkStmt (SAss _ lhs e) = do
+  ty <- checkLValue lhs
   expect ty "przypisywana wartość" e
   ask
-checkStmt (SAss _ lhs _) = typeError (hasPosition lhs) "lewa strona przypisania musi być zmienną"
 checkStmt (SIf pos cond block rest) = checkElse (ElseIf pos cond block rest) >> ask
 checkStmt (SWhile _ cond block) = do
   expect TyBool "warunek w `póki mamy`" cond
@@ -136,6 +167,7 @@ checkStmt (SPrint _ es) = mapM_ printable es >> ask
 -- do tego samego zasięgu co instrukcje z najbardziej zewnętrznego bloku ciała.
 checkStmt (SFnDef pos t f args (Blk _ body)) = do
   let result = fromType t
+  unless (result == TyVoid) $ checkValueTy pos result
   env <- declare pos f (TyFun (map argType args) result)
   local (const env { tenvBlock = Set.empty, tenvReturn = Just result }) $ do
     argsEnv <- inSequence checkArg args
@@ -167,11 +199,26 @@ checkArg (RefArg pos t x) = declareParam pos t x
 
 declareParam :: BNFC'Position -> Type -> Ident -> TC TEnv
 declareParam pos t x = do
-  when (fromType t == TyVoid) $ typeError pos "parametr nie może mieć typu `nic`"
+  checkValueTy pos (fromType t)
   declare pos x (fromType t)
 
+-- Lewa strona przypisania: zapisywalna zmienna albo element tablicy `x[i]..[j]`.
+checkLValue :: Expr -> TC Ty
+checkLValue (EVar pos x) = checkWritable pos x >> lookupVar pos x
+checkLValue (EIndex pos arr i) = checkLValue arr >>= elementTy pos i
+checkLValue e =
+  typeError (hasPosition e) "lewa strona przypisania musi być zmienną lub elementem tablicy"
+
+-- Typ elementu tablicy typu `ty` pod indeksem `i`.
+elementTy :: BNFC'Position -> Expr -> Ty -> TC Ty
+elementTy _ i (TyArray t) = expect TyInt "indeks" i >> return t
+elementTy pos _ ty = typeError pos ("indeksowana wartość musi być tablicą, a ma typ " ++ showTy ty)
+
 -- Wartość początkowa nie widzi jeszcze deklarowanej zmiennej.
+-- Funkcje nie mają wartości domyślnej, więc trzeba je zainicjalizować.
 checkItem :: Ty -> Item -> TC TEnv
+checkItem ty@(TyFun _ _) (NoInit pos x) =
+  typeError pos ("zmienna " ++ showIdent x ++ " typu " ++ showTy ty ++ " musi być zainicjalizowana")
 checkItem ty (NoInit pos x) = declare pos x ty
 checkItem ty (Init pos x e) = do
   expect ty ("wartość początkowa zmiennej " ++ showIdent x) e
@@ -216,17 +263,33 @@ inferExpr (ERel pos e1 op e2) = case op of
       unless (isBasic t1) $
         typeError pos ("nie można porównywać wartości typu " ++ showTy t1)
       return TyBool
+inferExpr (ENewArr pos t n) = do                         -- `nowa T[n]`
+  let ty = fromType t
+  checkValueTy pos ty
+  expect TyInt "rozmiar tablicy" n
+  return (TyArray ty)
+inferExpr (EIndex pos arr i) = inferExpr arr >>= elementTy pos i
 inferExpr (EApp pos f es) = do
-  fty <- inferExpr f
-  case fty of
-    TyFun params result -> do
-      unless (length params == length es) $
-        typeError pos ("funkcja oczekuje " ++ show (length params) ++ " argumentów, a dostała "
-                       ++ show (length es))
-      zipWithM_ checkArgument params es
-      return result
-    _ -> typeError (hasPosition f) ("wywoływana wartość musi być funkcją, a ma typ " ++ showTy fty)
+  size <- isSize f
+  if size then sizeTy else callTy
   where
+    sizeTy = case es of
+      [e] -> do
+        ty <- inferExpr e
+        case ty of
+          TyArray _ -> return TyInt
+          _ -> typeError (hasPosition e) ("argument `rozmiar` musi być tablicą, a ma typ " ++ showTy ty)
+      _ -> typeError pos "`rozmiar` przyjmuje jeden argument"
+    callTy = do
+      fty <- inferExpr f
+      case fty of
+        TyFun params result -> do
+          unless (length params == length es) $
+            typeError pos ("funkcja oczekuje " ++ show (length params) ++ " argumentów, a dostała "
+                           ++ show (length es))
+          zipWithM_ checkArgument params es
+          return result
+        _ -> typeError (hasPosition f) ("wywoływana wartość musi być funkcją, a ma typ " ++ showTy fty)
     checkArgument (ByValue ty) e = expect ty "argument" e
     checkArgument (ByRef ty) e@(EVar p x) = checkWritable p x >> expect ty "argument" e
     checkArgument (ByRef _) e =

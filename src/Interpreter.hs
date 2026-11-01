@@ -8,6 +8,8 @@ import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Reader (ReaderT, ask, asks, local, runReaderT)
 import Control.Monad.State (StateT, evalStateT, gets, modify)
 import qualified Data.Map as Map
+import Data.Sequence (Seq)
+import qualified Data.Sequence as Seq
 
 import Errors
 import LuzneC.Abs
@@ -24,8 +26,9 @@ data Store = Store
 data Value
   = VInt Integer
   | VBool Bool
+  | VArray (Seq Value)          -- tablica jest wartością: przypisanie ją kopiuje
   | VFun Env [Arg] Type Block   -- domknięcie: środowisko definicji, parametry, typ wyniku, ciało
-  | VVoid                       -- wynik funkcji typu `nic`
+  | VVoid                       -- wynik funkcji typu `nic` albo pusty element tablicy funkcji
   deriving Eq
 
 -- Przerwanie zwykłego wykonania: `oddaj` (łapane przy wywołaniu) albo błąd.
@@ -63,7 +66,9 @@ inSequence step (x : xs) = do
 defaultValue :: Type -> Value
 defaultValue (TInt _)  = VInt 0
 defaultValue (TBool _) = VBool False
-defaultValue (TVoid _) = VVoid
+defaultValue (TArray _ _) = VArray Seq.empty
+defaultValue (TVoid _) = VVoid                           -- wykluczone przez kontrolę typów
+defaultValue (TFun _ _ _) = VVoid                        -- pusta funkcja: jej wywołanie to błąd
 
 lookupLoc :: BNFC'Position -> Ident -> Eval Loc
 lookupLoc pos x = asks (Map.lookup x) >>= maybe (internalError pos) return
@@ -110,11 +115,13 @@ execStmt :: Stmt -> Eval Env
 execStmt (SEmpty _) = ask                                -- `;`: nic nie robi
 execStmt (SBlock _ block) = execBlock block >> ask       -- `{..}`: deklaracje znikają, pamięć zostaje
 execStmt (SDecl _ t items) = inSequence (execItem t) items -- `liczba x, y = 5;`: kolejne widzą poprzednie
-execStmt (SAss _ (EVar pos x) e) = do                    -- `x = e;`: zapis do lokacji x
+execStmt (SAss _ lhs e) = do                             -- `x[i]..[j] = e;`: nowa wartość całej zmiennej x
   v <- evalExpr e
-  writeVar pos x v
+  (pos, x, path) <- lvalue lhs
+  old <- readVar pos x
+  new <- replaceAt path v old
+  writeVar pos x new
   ask
-execStmt (SAss pos _ _) = internalError pos              -- inna l-wartość: wykluczona przez typy
 execStmt (SIf pos cond block rest) = execElse (ElseIf pos cond block rest) >> ask -- `jak`: jak `a jak`
 execStmt loop@(SWhile _ cond block) = do                 -- `póki mamy`: ciało, potem pętla od nowa
   c <- evalBool cond
@@ -161,6 +168,24 @@ execElse (ElseIf _ cond block rest) = do                 -- `a jak (c) {..}`: te
   if c then execBlock block else execElse rest
 execElse (ElseBr _ block) = execBlock block              -- `a jak nie to {..}`
 
+-- Rozkłada l-wartość `x[i1]..[ik]` na zmienną i obliczone indeksy (od lewej).
+lvalue :: Expr -> Eval (BNFC'Position, Ident, [(BNFC'Position, Integer)])
+lvalue (EVar pos x) = return (pos, x, [])
+lvalue (EIndex pos arr i) = do
+  (p, x, path) <- lvalue arr
+  n <- evalInt i
+  return (p, x, path ++ [(pos, n)])
+lvalue e = internalError (hasPosition e)
+
+-- Zastępuje element pod ścieżką indeksów; pusta ścieżka to cała wartość.
+replaceAt :: [(BNFC'Position, Integer)] -> Value -> Value -> Eval Value
+replaceAt [] v _ = return v
+replaceAt ((pos, i) : path) v (VArray xs) = do
+  old <- element pos xs i
+  new <- replaceAt path v old
+  return (VArray (Seq.update (fromInteger i) new xs))
+replaceAt ((pos, _) : _) _ _ = internalError pos
+
 -- ===== Wyrażenia =====
 
 -- Oblicza wartość wyrażenia w bieżącym środowisku i pamięci.
@@ -199,9 +224,31 @@ evalExpr (EAnd _ e1 e2) = do                             -- `&&`: leniwe, e2 tyl
 evalExpr (EOr _ e1 e2) = do                              -- `||`: leniwe, e2 tylko gdy e1 = nie no
   a <- evalBool e1
   if a then return (VBool True) else VBool <$> evalBool e2
+evalExpr (ENewArr pos t n) = do                          -- `nowa T[n]`: n wartości domyślnych
+  k <- evalInt n
+  when (k < 0) $ runtimeError pos ("ujemny rozmiar tablicy: " ++ show k)
+  return (VArray (Seq.replicate (fromInteger k) (defaultValue t)))
+evalExpr (EIndex pos arr i) = do                         -- `t[i]`
+  xs <- evalArray arr
+  n <- evalInt i
+  element pos xs n
 evalExpr (EApp pos f es) = do                            -- `f(..)`: najpierw funkcja, potem argumenty od lewej
-  fun <- evalExpr f
-  call pos fun es
+  size <- isSize f
+  case (size, es) of
+    (True, [e]) -> VInt . toInteger . Seq.length <$> evalArray e   -- `rozmiar(t)`
+    _           -> evalExpr f >>= \fun -> call pos fun es
+
+-- `rozmiar` jest funkcją wbudowaną, dopóki jego nazwa nie zostanie przesłonięta.
+isSize :: Expr -> Eval Bool
+isSize (EVar _ x@(Ident "rozmiar")) = asks (not . Map.member x)
+isSize _                            = return False
+
+-- Element tablicy; indeks spoza zakresu to błąd wykonania.
+element :: BNFC'Position -> Seq Value -> Integer -> Eval Value
+element pos xs i
+  | 0 <= i && i < toInteger (Seq.length xs) = return (Seq.index xs (fromInteger i))
+  | otherwise = runtimeError pos
+      ("indeks " ++ show i ++ " poza tablicą o rozmiarze " ++ show (Seq.length xs))
 
 -- Argumenty liczone są od lewej w środowisku wywołującego. Parametr przez
 -- wartość dostaje nową lokację z kopią, a parametr przez zmienną lokację
@@ -223,12 +270,17 @@ call pos (VFun closure args t body) es = do
       _       -> runtimeError pos "funkcja zakończyła się bez `oddaj`"
     returned (Return v) = return v
     returned err        = throwError err
-call pos _ _ = internalError pos
+call pos _ _ = runtimeError pos "wywołanie niezainicjalizowanej funkcji"   -- pusty element z `nowa`
 
 evalInt :: Expr -> Eval Integer
 evalInt e = evalExpr e >>= \v -> case v of
   VInt n -> return n
   _      -> internalError (hasPosition e)
+
+evalArray :: Expr -> Eval (Seq Value)
+evalArray e = evalExpr e >>= \v -> case v of
+  VArray xs -> return xs
+  _         -> internalError (hasPosition e)
 
 evalBool :: Expr -> Eval Bool
 evalBool e = evalExpr e >>= \v -> case v of

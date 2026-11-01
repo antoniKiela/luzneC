@@ -7,6 +7,11 @@ Prog.       Program ::= [Stmt] ;
 TInt.       Type ::= "liczba" ;
 TBool.      Type ::= "logika" ;
 TVoid.      Type ::= "nic" ;
+TArray.     Type ::= Type "[" "]" ;
+TFun.       Type ::= "funkcja" "(" [ArgType] "->" Type ")" ;
+ValArgT.    ArgType ::= Type ;
+RefArgT.    ArgType ::= Type "&" ;
+separator   ArgType "," ;
 
 -- ===== Parametry =====
 ValArg.     Arg ::= Type Ident ;
@@ -46,8 +51,10 @@ EVar.       Expr7 ::= Ident ;
 EInt.       Expr7 ::= Integer ;
 ETrue.      Expr7 ::= "no" ;
 EFalse.     Expr7 ::= "nie" "no" ;
+ENewArr.    Expr7 ::= "nowa" Type "[" Expr "]" ;
 
 EApp.       Expr6 ::= Expr6 "(" [Expr] ")" ;
+EIndex.     Expr6 ::= Expr6 "[" Expr "]" ;
 
 ENeg.       Expr5 ::= "-" Expr5 ;
 ENot.       Expr5 ::= "!" Expr5 ;

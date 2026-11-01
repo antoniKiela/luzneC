@@ -1,0 +1,36 @@
+// Funkcje jako parametry i wartości; `rozmiar` można przesłonić
+liczba[] mapuj(funkcja(liczba -> liczba) f, liczba[] xs) {
+    liczba[] ys = nowa liczba[rozmiar(xs)];
+    lecimy (i = 0 do rozmiar(xs) - 1) { ys[i] = f(xs[i]); }
+    oddaj ys;
+}
+liczba podwoj(liczba v) { oddaj 2 * v; }
+liczba kwadrat(liczba v) { oddaj v * v; }
+liczba[] t = nowa liczba[3];
+lecimy (i = 0 do 2) { t[i] = i + 1; }
+wypisz(mapuj(podwoj, t)[2], mapuj(kwadrat, t)[2]);
+
+// zmienna funkcyjna, przypisanie innej funkcji
+funkcja(liczba -> liczba) op = podwoj;
+wypisz(op(5));
+op = kwadrat;
+wypisz(op(5));
+
+// parametr funkcyjny z parametrem przez zmienną
+nic dwaRazy(funkcja(liczba& -> nic) g, liczba& x) { g(x); g(x); }
+nic zwieksz(liczba& x) { x = x + 1; }
+liczba n = 0;
+dwaRazy(zwieksz, n);
+wypisz(n);
+
+// funkcja bez parametrów jako argument
+liczba stala() { oddaj 42; }
+liczba wywolaj(funkcja(-> liczba) g) { oddaj g(); }
+wypisz(wywolaj(stala));
+
+// przesłonięcie `rozmiar`
+{
+    liczba rozmiar(liczba x) { oddaj x + 1000; }
+    wypisz(rozmiar(1));
+}
+wypisz(rozmiar(t));

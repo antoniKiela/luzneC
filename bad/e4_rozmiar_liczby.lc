@@ -1,0 +1,2 @@
+liczba x = 5;
+wypisz(rozmiar(x));

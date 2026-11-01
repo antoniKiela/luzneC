@@ -1,0 +1,22 @@
+// Tablice tablic: macierz, zapis t[i][j], funkcja zwracająca tablicę
+liczba[][] macierz(liczba w, liczba k) {
+    liczba[][] m = nowa liczba[][w];
+    lecimy (i = 0 do w - 1) {
+        m[i] = nowa liczba[k];
+        lecimy (j = 0 do k - 1) { m[i][j] = i * k + j; }
+    }
+    oddaj m;
+}
+liczba[][] transponuj(liczba[][] m) {
+    liczba[][] t = nowa liczba[][rozmiar(m[0])];
+    lecimy (j = 0 do rozmiar(m[0]) - 1) {
+        t[j] = nowa liczba[rozmiar(m)];
+        lecimy (i = 0 do rozmiar(m) - 1) { t[j][i] = m[i][j]; }
+    }
+    oddaj t;
+}
+liczba[][] m = macierz(2, 3);
+liczba[][] t = transponuj(m);
+wypisz(rozmiar(t), rozmiar(t[0]));
+lecimy (i = 0 do 2) { wypisz(t[i][0], t[i][1]); }
+wypisz(macierz(3, 3)[2][1]);

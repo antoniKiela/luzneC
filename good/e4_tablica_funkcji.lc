@@ -1,0 +1,16 @@
+// Tablica funkcji: `nowa` z typem funkcyjnym, przypisanie elementów, wywołanie
+liczba podwoj(liczba x) { oddaj 2 * x; }
+liczba kwadrat(liczba x) { oddaj x * x; }
+liczba odwroc(liczba x) { oddaj -x; }
+funkcja(liczba -> liczba)[] t = nowa funkcja(liczba -> liczba)[3];
+t[0] = podwoj;
+t[1] = kwadrat;
+t[2] = odwroc;
+lecimy (i = 0 do rozmiar(t) - 1) { wypisz(t[i](5)); }
+
+// złożenie wszystkich funkcji z tablicy przekazanej jako parametr
+liczba zloz(funkcja(liczba -> liczba)[] fs, liczba x) {
+    lecimy (i = 0 do rozmiar(fs) - 1) { x = fs[i](x); }
+    oddaj x;
+}
+wypisz(zloz(t, 3));
