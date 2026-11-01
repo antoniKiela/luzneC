@@ -1,0 +1,1 @@
+lecimy (i = 1 do i) { wypisz(i); }

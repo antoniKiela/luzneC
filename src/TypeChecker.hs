@@ -13,19 +13,24 @@ import Errors
 import LuzneC.Abs
 
 -- Typy bez pozycji z AST, żeby można je było porównywać.
-data Ty = TyInt | TyBool | TyVoid | TyFun [Ty] Ty   -- funkcja: typy parametrów, typ wyniku
+data Ty = TyInt | TyBool | TyVoid | TyFun [ParamTy] Ty   -- funkcja: parametry, typ wyniku
+  deriving Eq
+
+-- Sposób przekazania jest częścią typu parametru.
+data ParamTy = ByValue Ty | ByRef Ty
   deriving Eq
 
 data TEnv = TEnv
-  { tenvTypes  :: Map.Map Ident Ty    -- typy widocznych identyfikatorów
-  , tenvBlock  :: Set.Set Ident       -- nazwy zadeklarowane w bieżącym bloku
-  , tenvReturn :: Maybe Ty            -- typ wyniku bieżącej funkcji; Nothing poza funkcją
+  { tenvTypes    :: Map.Map Ident Ty  -- typy widocznych identyfikatorów
+  , tenvReadOnly :: Set.Set Ident     -- widoczne zmienne tylko do odczytu (sterujące `lecimy`)
+  , tenvBlock    :: Set.Set Ident     -- nazwy zadeklarowane w bieżącym bloku
+  , tenvReturn   :: Maybe Ty          -- typ wyniku bieżącej funkcji; Nothing poza funkcją
   }
 
 type TC a = ReaderT TEnv (Except TypeError) a
 
 emptyTEnv :: TEnv
-emptyTEnv = TEnv Map.empty Set.empty Nothing
+emptyTEnv = TEnv Map.empty Set.empty Set.empty Nothing
 
 typeCheck :: Program -> Either TypeError ()
 typeCheck (Prog _ stmts) = runExcept (runReaderT (void (inSequence checkStmt stmts)) emptyTEnv)
@@ -48,7 +53,9 @@ showTy ty = "`" ++ name ty ++ "`"
     name TyVoid = "nic"
     name (TyFun [] result)     = "funkcja(-> " ++ name result ++ ")"
     name (TyFun params result) =
-      "funkcja(" ++ intercalate ", " (map name params) ++ " -> " ++ name result ++ ")"
+      "funkcja(" ++ intercalate ", " (map param params) ++ " -> " ++ name result ++ ")"
+    param (ByValue t) = name t
+    param (ByRef t)   = name t ++ "&"
 
 -- Typy, których wartości można wypisać i porównać przez `==`.
 isBasic :: Ty -> Bool
@@ -74,8 +81,16 @@ declare pos x ty = do
   env <- ask
   when (Set.member x (tenvBlock env)) $
     typeError pos ("zmienna " ++ showIdent x ++ " jest już zadeklarowana w tym bloku")
-  return env { tenvTypes = Map.insert x ty (tenvTypes env)
-             , tenvBlock = Set.insert x (tenvBlock env) }
+  return env { tenvTypes    = Map.insert x ty (tenvTypes env)
+             , tenvReadOnly = Set.delete x (tenvReadOnly env)
+             , tenvBlock    = Set.insert x (tenvBlock env) }
+
+-- Zmienna, do której wolno pisać: przypisanie i argument przekazywany przez zmienną.
+checkWritable :: BNFC'Position -> Ident -> TC ()
+checkWritable pos x = do
+  readOnly <- asks (Set.member x . tenvReadOnly)
+  when readOnly $
+    typeError pos ("zmienna " ++ showIdent x ++ " jest tylko do odczytu")
 
 -- Sprawdza, że wyrażenie ma oczekiwany typ; `what` opisuje je w komunikacie.
 expect :: Ty -> String -> Expr -> TC ()
@@ -95,6 +110,7 @@ checkStmt (SDecl pos t items) = do
   inSequence (checkItem (fromType t)) items
 checkStmt (SAss _ (EVar pos x) e) = do
   ty <- lookupVar pos x
+  checkWritable pos x
   expect ty "przypisywana wartość" e
   ask
 checkStmt (SAss _ lhs _) = typeError (hasPosition lhs) "lewa strona przypisania musi być zmienną"
@@ -102,6 +118,13 @@ checkStmt (SIf pos cond block rest) = checkElse (ElseIf pos cond block rest) >> 
 checkStmt (SWhile _ cond block) = do
   expect TyBool "warunek w `póki mamy`" cond
   checkBlock block
+  ask
+-- Zmienna sterująca żyje w osobnym zasięgu otaczającym ciało; granice jej nie widzą.
+checkStmt (SFor pos x from _ to block) = do
+  expect TyInt "początek zakresu `lecimy`" from
+  expect TyInt "koniec zakresu `lecimy`" to
+  env <- local (\env -> env { tenvBlock = Set.empty }) (declare pos x TyInt)
+  local (const env { tenvReadOnly = Set.insert x (tenvReadOnly env) }) (checkBlock block)
   ask
 checkStmt (SPrint _ es) = mapM_ printable es >> ask
   where
@@ -134,11 +157,16 @@ checkStmt (SVRet pos) = do
     Just ty     -> typeError pos ("funkcja musi oddawać wartość typu " ++ showTy ty)
   ask
 
-argType :: Arg -> Ty
-argType (ValArg _ t _) = fromType t
+argType :: Arg -> ParamTy
+argType (ValArg _ t _) = ByValue (fromType t)
+argType (RefArg _ t _) = ByRef (fromType t)
 
 checkArg :: Arg -> TC TEnv
-checkArg (ValArg pos t x) = do
+checkArg (ValArg pos t x) = declareParam pos t x
+checkArg (RefArg pos t x) = declareParam pos t x
+
+declareParam :: BNFC'Position -> Type -> Ident -> TC TEnv
+declareParam pos t x = do
   when (fromType t == TyVoid) $ typeError pos "parametr nie może mieć typu `nic`"
   declare pos x (fromType t)
 
@@ -195,9 +223,14 @@ inferExpr (EApp pos f es) = do
       unless (length params == length es) $
         typeError pos ("funkcja oczekuje " ++ show (length params) ++ " argumentów, a dostała "
                        ++ show (length es))
-      zipWithM_ (\ty e -> expect ty "argument" e) params es
+      zipWithM_ checkArgument params es
       return result
     _ -> typeError (hasPosition f) ("wywoływana wartość musi być funkcją, a ma typ " ++ showTy fty)
+  where
+    checkArgument (ByValue ty) e = expect ty "argument" e
+    checkArgument (ByRef ty) e@(EVar p x) = checkWritable p x >> expect ty "argument" e
+    checkArgument (ByRef _) e =
+      typeError (hasPosition e) "argument przekazywany przez zmienną musi być zmienną"
 
 -- Operator dwuargumentowy: oba operandy typu `operand`, wynik typu `result`.
 binary :: Ty -> Ty -> Expr -> Expr -> TC Ty

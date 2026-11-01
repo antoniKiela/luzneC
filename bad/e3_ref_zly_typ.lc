@@ -1,0 +1,3 @@
+nic zeruj(liczba& x) { x = 0; }
+logika b = no;
+zeruj(b);

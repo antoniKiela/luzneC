@@ -1,0 +1,3 @@
+nic zamien(liczba& x, liczba& y) { liczba t = x; x = y; y = t; }
+liczba p = 1, q = 2;
+zamien(p + 1, q);

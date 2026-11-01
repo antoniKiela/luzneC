@@ -10,6 +10,7 @@ TVoid.      Type ::= "nic" ;
 
 -- ===== Parametry =====
 ValArg.     Arg ::= Type Ident ;
+RefArg.     Arg ::= Type "&" Ident ;
 separator   Arg "," ;
 
 -- ===== Instrukcje =====
@@ -27,6 +28,7 @@ SFnDef.     Stmt ::= Type Ident "(" [Arg] ")" Block ;
 SExp.       Stmt ::= Expr ";" ;
 SRet.       Stmt ::= "oddaj" Expr ";" ;
 SVRet.      Stmt ::= "oddaj" ";" ;
+SFor.       Stmt ::= "lecimy" "(" Ident "=" Expr ForDir Expr ")" Block ;
 
 NoInit.     Item ::= Ident ;
 Init.       Item ::= Ident "=" Expr ;
@@ -35,6 +37,9 @@ separator nonempty Item "," ;
 NoElse.     Else ::= ;
 ElseIf.     Else ::= "a" "jak" "(" Expr ")" Block Else ;
 ElseBr.     Else ::= "a" "jak" "nie" "to" Block ;
+
+ForUp.      ForDir ::= "do" ;
+ForDown.    ForDir ::= "wstecz" "do" ;
 
 -- ===== Wyrażenia =====
 EVar.       Expr7 ::= Ident ;

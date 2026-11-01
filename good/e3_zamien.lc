@@ -1,0 +1,34 @@
+// Przekazywanie przez zmienną: zamiana, przekazanie parametru `&` dalej,
+// mieszanie parametrów przez wartość i przez zmienną
+nic zamien(liczba& x, liczba& y) {
+    liczba t = x;
+    x = y;
+    y = t;
+}
+liczba p = 1, q = 2;
+zamien(p, q);
+wypisz(p, q);
+
+nic zwieksz(liczba& x, liczba o) {
+    x = x + o;
+    o = 0;
+}
+nic zwiekszDwaRazy(liczba& x) {
+    zwieksz(x, 10);
+    zwieksz(x, 10);
+}
+liczba r = 1, o = 5;
+zwiekszDwaRazy(r);
+zwieksz(r, o);
+wypisz(r, o);
+
+nic przelacz(logika& b) { b = !b; }
+logika flaga = no;
+przelacz(flaga);
+wypisz(flaga);
+
+// ta sama zmienna przekazana dwa razy
+nic podwoj(liczba& x, liczba& y) { x = x + y; }
+liczba s = 3;
+podwoj(s, s);
+wypisz(s);

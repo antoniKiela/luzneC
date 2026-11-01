@@ -1,0 +1,2 @@
+nic zeruj(liczba& x) { x = 0; }
+zeruj(5);

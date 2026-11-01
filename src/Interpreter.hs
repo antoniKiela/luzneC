@@ -2,7 +2,7 @@
 -- Interpreter w semantyce dużych kroków, model Env + Store
 module Interpreter (interpret) where
 
-import Control.Monad (void, when)
+import Control.Monad (forM_, void, when, zipWithM)
 import Control.Monad.Except (ExceptT, catchError, runExceptT, throwError)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Reader (ReaderT, ask, asks, local, runReaderT)
@@ -120,6 +120,16 @@ execStmt loop@(SWhile _ cond block) = do                 -- `póki mamy`: ciało
   c <- evalBool cond
   when c $ execBlock block >> void (execStmt loop)
   ask
+execStmt (SFor _ x from dir to block) = do             -- `lecimy`: granice liczone raz,
+  a <- evalInt from                                      -- każdy obrót ma nową zmienną sterującą
+  b <- evalInt to
+  let range = case dir of
+        ForUp _   -> [a .. b]
+        ForDown _ -> [a, a - 1 .. b]
+  forM_ range $ \i -> do
+    env <- declare x (VInt i)
+    local (const env) (execBlock block)
+  ask
 execStmt (SPrint _ es) = do                              -- `wypisz(..);`: spacje, nowa linia
   strs <- mapM (\e -> evalExpr e >>= showValue (hasPosition e)) es
   liftIO (putStrLn (unwords strs))
@@ -191,17 +201,23 @@ evalExpr (EOr _ e1 e2) = do                              -- `||`: leniwe, e2 tyl
   if a then return (VBool True) else VBool <$> evalBool e2
 evalExpr (EApp pos f es) = do                            -- `f(..)`: najpierw funkcja, potem argumenty od lewej
   fun <- evalExpr f
-  vs <- mapM evalExpr es
-  call pos fun vs
+  call pos fun es
 
--- Parametry dostają nowe lokacje z kopiami argumentów, a ciało wykonuje się
--- w środowisku z miejsca definicji funkcji (wiązanie statyczne).
-call :: BNFC'Position -> Value -> [Value] -> Eval Value
-call pos (VFun closure args t body) vs = do
-  env <- local (const closure) (inSequence bindArg (zip args vs))
+-- Argumenty liczone są od lewej w środowisku wywołującego. Parametr przez
+-- wartość dostaje nową lokację z kopią, a parametr przez zmienną lokację
+-- przekazanej zmiennej. Ciało wykonuje się w środowisku z miejsca definicji
+-- funkcji (wiązanie statyczne), rozszerzonym o parametry.
+call :: BNFC'Position -> Value -> [Expr] -> Eval Value
+call pos (VFun closure args t body) es = do
+  locs <- zipWithM argLoc args es
+  let env = Map.union (Map.fromList (zip (map argName args) locs)) closure
   (local (const env) (execBlock body) >> noReturn) `catchError` returned
   where
-    bindArg (ValArg _ _ x, v) = declare x v
+    argLoc (ValArg _ _ _) e          = evalExpr e >>= alloc
+    argLoc (RefArg _ _ _) (EVar p x) = lookupLoc p x
+    argLoc (RefArg p _ _) _          = internalError p
+    argName (ValArg _ _ x) = x
+    argName (RefArg _ _ x) = x
     noReturn = case t of
       TVoid _ -> return VVoid
       _       -> runtimeError pos "funkcja zakończyła się bez `oddaj`"

@@ -1,0 +1,32 @@
+// Pętla `lecimy` w obie strony, z pustym zakresem i z granicami liczonymi raz
+lecimy (i = 1 do 3) { wypisz(i); }
+lecimy (i = 3 wstecz do 1) { wypisz(i); }
+lecimy (i = 5 do 4) { wypisz(999); }
+lecimy (i = 4 wstecz do 5) { wypisz(999); }
+lecimy (i = 7 do 7) { wypisz(i); }
+
+// zmiana zmiennej użytej w granicy nie zmienia liczby obrotów
+liczba n = 3, obroty = 0;
+lecimy (i = 1 do n) {
+    n = n + 1;
+    obroty = obroty + 1;
+}
+wypisz(obroty, n);
+
+// zmienna sterująca przesłania zewnętrzną, a w ciele można ją przesłonić
+liczba i = 100;
+lecimy (i = 1 do 2) {
+    lecimy (j = i wstecz do 1) { wypisz(i, j); }
+}
+lecimy (i = 1 do 1) {
+    liczba i = 50;
+    i = i + 1;
+    wypisz(i);
+}
+wypisz(i);
+
+// granice mogą być dowolnymi wyrażeniami typu `liczba`
+liczba kwadrat(liczba x) { oddaj x * x; }
+liczba suma = 0;
+lecimy (k = -2 do kwadrat(2) - 2) { suma = suma + k; }
+wypisz(suma);
