@@ -1,0 +1,6 @@
+// błąd wykonania: funkcja liczba bez oddaj
+liczba f(liczba n) {
+    jak (n > 0) { oddaj n; }
+}
+wypisz(f(1));
+wypisz(f(0));

@@ -1,4 +1,4 @@
--- Gramatyka luźnegoC. Reguły oznaczone etapem z CLAUDE.md (sekcja 5).
+-- Gramatyka luźnegoC.
 
 entrypoints Program ;
 Prog.       Program ::= [Stmt] ;
@@ -6,6 +6,11 @@ Prog.       Program ::= [Stmt] ;
 -- ===== Typy =====
 TInt.       Type ::= "liczba" ;
 TBool.      Type ::= "logika" ;
+TVoid.      Type ::= "nic" ;
+
+-- ===== Parametry =====
+ValArg.     Arg ::= Type Ident ;
+separator   Arg "," ;
 
 -- ===== Instrukcje =====
 Blk.        Block ::= "{" [Stmt] "}" ;
@@ -18,6 +23,10 @@ SAss.       Stmt ::= Expr "=" Expr ";" ;
 SIf.        Stmt ::= "jak" "(" Expr ")" Block Else ;
 SWhile.     Stmt ::= "póki" "mamy" "(" Expr ")" Block ;
 SPrint.     Stmt ::= "wypisz" "(" [Expr] ")" ";" ;
+SFnDef.     Stmt ::= Type Ident "(" [Arg] ")" Block ;
+SExp.       Stmt ::= Expr ";" ;
+SRet.       Stmt ::= "oddaj" Expr ";" ;
+SVRet.      Stmt ::= "oddaj" ";" ;
 
 NoInit.     Item ::= Ident ;
 Init.       Item ::= Ident "=" Expr ;
@@ -32,6 +41,8 @@ EVar.       Expr7 ::= Ident ;
 EInt.       Expr7 ::= Integer ;
 ETrue.      Expr7 ::= "no" ;
 EFalse.     Expr7 ::= "nie" "no" ;
+
+EApp.       Expr6 ::= Expr6 "(" [Expr] ")" ;
 
 ENeg.       Expr5 ::= "-" Expr5 ;
 ENot.       Expr5 ::= "!" Expr5 ;

@@ -2,9 +2,10 @@
 -- Statyczna kontrola typów
 module TypeChecker (typeCheck) where
 
-import Control.Monad (unless, void, when)
+import Control.Monad (unless, void, when, zipWithM_)
 import Control.Monad.Except (Except, runExcept, throwError)
 import Control.Monad.Reader (ReaderT, ask, asks, local, runReaderT)
+import Data.List (intercalate)
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 
@@ -12,18 +13,19 @@ import Errors
 import LuzneC.Abs
 
 -- Typy bez pozycji z AST, żeby można je było porównywać.
-data Ty = TyInt | TyBool
+data Ty = TyInt | TyBool | TyVoid | TyFun [Ty] Ty   -- funkcja: typy parametrów, typ wyniku
   deriving Eq
 
 data TEnv = TEnv
-  { tenvTypes :: Map.Map Ident Ty     -- typy widocznych identyfikatorów
-  , tenvBlock :: Set.Set Ident        -- nazwy zadeklarowane w bieżącym bloku
+  { tenvTypes  :: Map.Map Ident Ty    -- typy widocznych identyfikatorów
+  , tenvBlock  :: Set.Set Ident       -- nazwy zadeklarowane w bieżącym bloku
+  , tenvReturn :: Maybe Ty            -- typ wyniku bieżącej funkcji; Nothing poza funkcją
   }
 
 type TC a = ReaderT TEnv (Except TypeError) a
 
 emptyTEnv :: TEnv
-emptyTEnv = TEnv Map.empty Set.empty
+emptyTEnv = TEnv Map.empty Set.empty Nothing
 
 typeCheck :: Program -> Either TypeError ()
 typeCheck (Prog _ stmts) = runExcept (runReaderT (void (inSequence checkStmt stmts)) emptyTEnv)
@@ -36,10 +38,21 @@ typeError pos msg = throwError (TypeError pos msg)
 fromType :: Type -> Ty
 fromType (TInt _)  = TyInt
 fromType (TBool _) = TyBool
+fromType (TVoid _) = TyVoid
 
 showTy :: Ty -> String
-showTy TyInt  = "`liczba`"
-showTy TyBool = "`logika`"
+showTy ty = "`" ++ name ty ++ "`"
+  where
+    name TyInt  = "liczba"
+    name TyBool = "logika"
+    name TyVoid = "nic"
+    name (TyFun [] result)     = "funkcja(-> " ++ name result ++ ")"
+    name (TyFun params result) =
+      "funkcja(" ++ intercalate ", " (map name params) ++ " -> " ++ name result ++ ")"
+
+-- Typy, których wartości można wypisać i porównać przez `==`.
+isBasic :: Ty -> Bool
+isBasic ty = ty == TyInt || ty == TyBool
 
 showIdent :: Ident -> String
 showIdent (Ident x) = "`" ++ x ++ "`"
@@ -77,7 +90,9 @@ expect expected what e = do
 checkStmt :: Stmt -> TC TEnv
 checkStmt (SEmpty _) = ask
 checkStmt (SBlock _ block) = checkBlock block >> ask
-checkStmt (SDecl _ t items) = inSequence (checkItem (fromType t)) items
+checkStmt (SDecl pos t items) = do
+  when (fromType t == TyVoid) $ typeError pos "zmienna nie może mieć typu `nic`"
+  inSequence (checkItem (fromType t)) items
 checkStmt (SAss _ (EVar pos x) e) = do
   ty <- lookupVar pos x
   expect ty "przypisywana wartość" e
@@ -88,8 +103,44 @@ checkStmt (SWhile _ cond block) = do
   expect TyBool "warunek w `póki mamy`" cond
   checkBlock block
   ask
--- W E1 każdy typ (`liczba`, `logika`) da się wypisać.
-checkStmt (SPrint _ es) = mapM_ inferExpr es >> ask
+checkStmt (SPrint _ es) = mapM_ printable es >> ask
+  where
+    printable e = do
+      ty <- inferExpr e
+      unless (isBasic ty) $
+        typeError (hasPosition e) ("nie można wypisać wartości typu " ++ showTy ty)
+-- Nazwa funkcji jest widoczna już w jej ciele (rekurencja). Parametry należą
+-- do tego samego zasięgu co instrukcje z najbardziej zewnętrznego bloku ciała.
+checkStmt (SFnDef pos t f args (Blk _ body)) = do
+  let result = fromType t
+  env <- declare pos f (TyFun (map argType args) result)
+  local (const env { tenvBlock = Set.empty, tenvReturn = Just result }) $ do
+    argsEnv <- inSequence checkArg args
+    local (const argsEnv) (void (inSequence checkStmt body))
+  return env
+checkStmt (SExp _ e) = inferExpr e >> ask
+checkStmt (SRet pos e) = do
+  expected <- asks tenvReturn
+  case expected of
+    Nothing     -> typeError pos "`oddaj` poza funkcją"
+    Just TyVoid -> typeError pos "funkcja typu `nic` nie może oddawać wartości"
+    Just ty     -> expect ty "oddawana wartość" e
+  ask
+checkStmt (SVRet pos) = do
+  expected <- asks tenvReturn
+  case expected of
+    Nothing     -> typeError pos "`oddaj` poza funkcją"
+    Just TyVoid -> return ()
+    Just ty     -> typeError pos ("funkcja musi oddawać wartość typu " ++ showTy ty)
+  ask
+
+argType :: Arg -> Ty
+argType (ValArg _ t _) = fromType t
+
+checkArg :: Arg -> TC TEnv
+checkArg (ValArg pos t x) = do
+  when (fromType t == TyVoid) $ typeError pos "parametr nie może mieć typu `nic`"
+  declare pos x (fromType t)
 
 -- Wartość początkowa nie widzi jeszcze deklarowanej zmiennej.
 checkItem :: Ty -> Item -> TC TEnv
@@ -134,7 +185,19 @@ inferExpr (ERel pos e1 op e2) = case op of
       unless (t1 == t2) $
         typeError pos ("porównywane wartości muszą mieć ten sam typ, a mają "
                        ++ showTy t1 ++ " i " ++ showTy t2)
+      unless (isBasic t1) $
+        typeError pos ("nie można porównywać wartości typu " ++ showTy t1)
       return TyBool
+inferExpr (EApp pos f es) = do
+  fty <- inferExpr f
+  case fty of
+    TyFun params result -> do
+      unless (length params == length es) $
+        typeError pos ("funkcja oczekuje " ++ show (length params) ++ " argumentów, a dostała "
+                       ++ show (length es))
+      zipWithM_ (\ty e -> expect ty "argument" e) params es
+      return result
+    _ -> typeError (hasPosition f) ("wywoływana wartość musi być funkcją, a ma typ " ++ showTy fty)
 
 -- Operator dwuargumentowy: oba operandy typu `operand`, wynik typu `result`.
 binary :: Ty -> Ty -> Expr -> Expr -> TC Ty

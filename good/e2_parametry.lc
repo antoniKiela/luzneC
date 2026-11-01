@@ -1,0 +1,20 @@
+// Parametry przez wartość: zmiana parametru nie zmienia argumentu;
+// parametr przesłania zmienną zewnętrzną, a funkcja widzi zmienne
+// z miejsca definicji
+liczba x = 1;
+liczba zmien(liczba x) {
+    x = x + 100;
+    oddaj x;
+}
+liczba y = 5;
+wypisz(zmien(y), y, x);
+liczba czytajX() { oddaj x; }
+{
+    liczba x = 2;
+    wypisz(czytajX(), x);
+}
+logika parzysta(liczba n) {
+    liczba reszta = n % 2;
+    oddaj reszta == 0;
+}
+wypisz(parzysta(4), parzysta(7));

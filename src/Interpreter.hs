@@ -3,7 +3,7 @@
 module Interpreter (interpret) where
 
 import Control.Monad (void, when)
-import Control.Monad.Except (ExceptT, runExceptT, throwError)
+import Control.Monad.Except (ExceptT, catchError, runExceptT, throwError)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Reader (ReaderT, ask, asks, local, runReaderT)
 import Control.Monad.State (StateT, evalStateT, gets, modify)
@@ -21,22 +21,28 @@ data Store = Store
   , storeNext   :: Loc
   }
 
-data Value = VInt Integer | VBool Bool
+data Value
+  = VInt Integer
+  | VBool Bool
+  | VFun Env [Arg] Type Block   -- domknięcie: środowisko definicji, parametry, typ wyniku, ciało
+  | VVoid                       -- wynik funkcji typu `nic`
   deriving Eq
 
-data Flow = RtErr RuntimeError
+-- Przerwanie zwykłego wykonania: `oddaj` (łapane przy wywołaniu) albo błąd.
+data Flow = Return Value | RtErr RuntimeError
 
-type Eval a = ReaderT Env (StateT Store (ExceptT Flow IO)) a
+-- ExceptT jest pod StateT, więc złapanie `Return` nie cofa zmian w pamięci.
+type Eval a = ReaderT Env (ExceptT Flow (StateT Store IO)) a
 
 emptyStore :: Store
 emptyStore = Store Map.empty 0
 
 interpret :: Program -> IO (Either RuntimeError ())
 interpret (Prog _ stmts) = do
-  result <- runExceptT (evalStateT (runReaderT (void (inSequence execStmt stmts)) Map.empty) emptyStore)
+  result <- evalStateT (runExceptT (runReaderT (void (inSequence execStmt stmts)) Map.empty)) emptyStore
   return $ case result of
     Left (RtErr err) -> Left err
-    Right ()         -> Right ()
+    _                -> Right ()   -- `oddaj` poza funkcją wyklucza kontrola typów
 
 -- ===== Pomocnicze =====
 
@@ -57,15 +63,25 @@ inSequence step (x : xs) = do
 defaultValue :: Type -> Value
 defaultValue (TInt _)  = VInt 0
 defaultValue (TBool _) = VBool False
+defaultValue (TVoid _) = VVoid
 
 lookupLoc :: BNFC'Position -> Ident -> Eval Loc
 lookupLoc pos x = asks (Map.lookup x) >>= maybe (internalError pos) return
 
+-- Nowa lokacja z wartością v.
+alloc :: Value -> Eval Loc
+alloc v = do
+  loc <- gets storeNext
+  modify (\s -> Store (Map.insert loc v (storeValues s)) (loc + 1))
+  return loc
+
+writeLoc :: Loc -> Value -> Eval ()
+writeLoc loc v = modify (\s -> s { storeValues = Map.insert loc v (storeValues s) })
+
 -- Nowa lokacja z wartością v, dowiązana do x w zwracanym środowisku.
 declare :: Ident -> Value -> Eval Env
 declare x v = do
-  loc <- gets storeNext
-  modify (\s -> Store (Map.insert loc v (storeValues s)) (loc + 1))
+  loc <- alloc v
   asks (Map.insert x loc)
 
 readVar :: BNFC'Position -> Ident -> Eval Value
@@ -76,12 +92,14 @@ readVar pos x = do
 writeVar :: BNFC'Position -> Ident -> Value -> Eval ()
 writeVar pos x v = do
   loc <- lookupLoc pos x
-  modify (\s -> s { storeValues = Map.insert loc v (storeValues s) })
+  writeLoc loc v
 
-showValue :: Value -> String
-showValue (VInt n)      = show n
-showValue (VBool True)  = "no"
-showValue (VBool False) = "nie no"
+-- Wypisywać można tylko liczby i wartości logiczne (sprawdza kontrola typów).
+showValue :: BNFC'Position -> Value -> Eval String
+showValue _ (VInt n)      = return (show n)
+showValue _ (VBool True)  = return "no"
+showValue _ (VBool False) = return "nie no"
+showValue pos _           = internalError pos
 
 -- ===== Instrukcje =====
 
@@ -103,9 +121,17 @@ execStmt loop@(SWhile _ cond block) = do                 -- `póki mamy`: ciało
   when c $ execBlock block >> void (execStmt loop)
   ask
 execStmt (SPrint _ es) = do                              -- `wypisz(..);`: spacje, nowa linia
-  vs <- mapM evalExpr es
-  liftIO (putStrLn (unwords (map showValue vs)))
+  strs <- mapM (\e -> evalExpr e >>= showValue (hasPosition e)) es
+  liftIO (putStrLn (unwords strs))
   ask
+execStmt (SFnDef _ t f args body) = do                   -- `T f(..) {..}`: domknięcie widzi samo f
+  loc <- alloc VVoid
+  env <- asks (Map.insert f loc)
+  writeLoc loc (VFun env args t body)
+  return env
+execStmt (SExp _ e) = evalExpr e >> ask                  -- `e;`: wartość jest porzucana
+execStmt (SRet _ e) = evalExpr e >>= throwError . Return -- `oddaj e;`
+execStmt (SVRet _) = throwError (Return VVoid)           -- `oddaj;`
 
 -- Jedna zmienna z deklaracji; zwraca środowisko z tą zmienną.
 -- Wartość początkowa liczona jest przed dowiązaniem nowej zmiennej.
@@ -128,7 +154,7 @@ execElse (ElseBr _ block) = execBlock block              -- `a jak nie to {..}`
 -- ===== Wyrażenia =====
 
 -- Oblicza wartość wyrażenia w bieżącym środowisku i pamięci.
--- W E1 wyrażenia nie zmieniają pamięci; od E2 mogą (przez wywołania funkcji).
+-- Wywołania funkcji mogą zmieniać pamięć.
 evalExpr :: Expr -> Eval Value
 evalExpr (EVar pos x) = readVar pos x                    -- `x`: σ(ρ(x))
 evalExpr (EInt _ n)   = return (VInt n)                  -- `42`
@@ -163,6 +189,25 @@ evalExpr (EAnd _ e1 e2) = do                             -- `&&`: leniwe, e2 tyl
 evalExpr (EOr _ e1 e2) = do                              -- `||`: leniwe, e2 tylko gdy e1 = nie no
   a <- evalBool e1
   if a then return (VBool True) else VBool <$> evalBool e2
+evalExpr (EApp pos f es) = do                            -- `f(..)`: najpierw funkcja, potem argumenty od lewej
+  fun <- evalExpr f
+  vs <- mapM evalExpr es
+  call pos fun vs
+
+-- Parametry dostają nowe lokacje z kopiami argumentów, a ciało wykonuje się
+-- w środowisku z miejsca definicji funkcji (wiązanie statyczne).
+call :: BNFC'Position -> Value -> [Value] -> Eval Value
+call pos (VFun closure args t body) vs = do
+  env <- local (const closure) (inSequence bindArg (zip args vs))
+  (local (const env) (execBlock body) >> noReturn) `catchError` returned
+  where
+    bindArg (ValArg _ _ x, v) = declare x v
+    noReturn = case t of
+      TVoid _ -> return VVoid
+      _       -> runtimeError pos "funkcja zakończyła się bez `oddaj`"
+    returned (Return v) = return v
+    returned err        = throwError err
+call pos _ _ = internalError pos
 
 evalInt :: Expr -> Eval Integer
 evalInt e = evalExpr e >>= \v -> case v of

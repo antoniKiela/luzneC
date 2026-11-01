@@ -1,0 +1,2 @@
+nic f() {}
+wypisz(f());

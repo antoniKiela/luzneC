@@ -1,0 +1,13 @@
+// Rekurencja z dwoma wywołaniami i funkcja z kilkoma parametrami
+liczba fib(liczba n) {
+    jak (n < 2) { oddaj n; }
+    oddaj fib(n - 1) + fib(n - 2);
+}
+logika dzieli(liczba d, liczba n) {
+    oddaj n % d == 0;
+}
+liczba i = 0;
+póki mamy (i <= 10) {
+    wypisz(i, fib(i), dzieli(2, fib(i)));
+    i = i + 1;
+}

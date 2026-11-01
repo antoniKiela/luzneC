@@ -1,0 +1,2 @@
+liczba f(liczba p, liczba q) { oddaj p + q; }
+wypisz(f(1));

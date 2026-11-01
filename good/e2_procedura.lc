@@ -1,0 +1,14 @@
+// Procedura `nic`: zmiana zmiennej globalnej, wcześniejsze `oddaj;`,
+// wywołanie jako instrukcja
+liczba licznik = 0;
+nic dodaj(liczba ile) {
+    jak (ile < 0) { oddaj; }
+    licznik = licznik + ile;
+    oddaj;
+}
+nic bezOddaj() { licznik = licznik * 10; }
+dodaj(5);
+dodaj(-3);
+dodaj(2);
+bezOddaj();
+wypisz(licznik);

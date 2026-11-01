@@ -1,0 +1,4 @@
+liczba f(liczba n) {
+    liczba n = 1;
+    oddaj n;
+}

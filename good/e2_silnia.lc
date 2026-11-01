@@ -1,0 +1,7 @@
+// Rekurencja: silnia
+liczba silnia(liczba n) {
+    jak (n <= 1) { oddaj 1; }
+    oddaj n * silnia(n - 1);
+}
+wypisz(silnia(0), silnia(5));
+wypisz(silnia(25));

@@ -1,0 +1,2 @@
+liczba f(liczba p) { oddaj p; }
+wypisz(f(no));
