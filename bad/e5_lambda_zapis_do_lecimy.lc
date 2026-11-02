@@ -1,0 +1,3 @@
+lecimy (i = 1 do 3) {
+    funkcja(-> nic) f = [&]() -> nic { i = 0; };
+}

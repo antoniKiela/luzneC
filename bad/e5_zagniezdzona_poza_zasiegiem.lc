@@ -1,0 +1,4 @@
+nic zewn() {
+    nic wewn() { wypisz(1); }
+}
+wewn();

@@ -1,0 +1,35 @@
+// Kombinacje: tablica domknięć, `&` dla zmiennych funkcyjnych i tablicowych
+// każdy obrót `lecimy` ma nową zmienną sterującą, więc każde domknięcie
+// pamięta inną wartość
+funkcja(-> liczba)[] fs = nowa funkcja(-> liczba)[3];
+lecimy (i = 0 do 2) {
+    fs[i] = [&]() -> liczba { oddaj i * 10; };
+}
+lecimy (i = 0 do 2) { wypisz(fs[i]()); }
+
+// tablica funkcji zwrócona z funkcji
+funkcja(liczba -> liczba)[] mnozniki(liczba n) {
+    funkcja(liczba -> liczba)[] t = nowa funkcja(liczba -> liczba)[n];
+    lecimy (k = 1 do n) {
+        t[k - 1] = [&](liczba x) -> liczba { oddaj k * x; };
+    }
+    oddaj t;
+}
+wypisz(mnozniki(4)[3](5), rozmiar(mnozniki(4)));
+
+// `&` dla zmiennej funkcyjnej: funkcja podmienia przekazaną funkcję
+nic ustawNa(funkcja(liczba -> liczba)& f, liczba n) {
+    f = [&](liczba x) -> liczba { oddaj x + n; };
+}
+funkcja(liczba -> liczba) g = [&](liczba x) -> liczba { oddaj x; };
+ustawNa(g, 100);
+wypisz(g(1));
+
+// `&` dla zmiennej tablicowej z tablicą tablic
+nic dodajWiersz(liczba[][]& m, liczba w) {
+    m[w] = nowa liczba[2];
+    m[w][1] = w;
+}
+liczba[][] m = nowa liczba[][2];
+dodajWiersz(m, 1);
+wypisz(rozmiar(m[0]), m[1][1]);

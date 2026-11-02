@@ -1,0 +1,31 @@
+// Lambdy, zwracanie funkcji, currying i złożenie funkcji
+funkcja(liczba -> liczba) dodajN(liczba n) {
+    oddaj [&](liczba x) -> liczba { oddaj x + n; };
+}
+wypisz(dodajN(10)(5));
+funkcja(liczba -> liczba) dodaj3 = dodajN(3);
+wypisz(dodaj3(1), dodaj3(2));
+
+funkcja(liczba -> liczba) zloz(funkcja(liczba -> liczba) f, funkcja(liczba -> liczba) g) {
+    oddaj [&](liczba x) -> liczba { oddaj f(g(x)); };
+}
+funkcja(liczba -> liczba) podwoj = [&](liczba x) -> liczba { oddaj 2 * x; };
+wypisz(zloz(podwoj, dodaj3)(4), zloz(dodaj3, podwoj)(4));
+
+// lambda wywołana od razu, lambda jako argument, lambda `nic`
+wypisz([&](liczba x) -> liczba { oddaj x * x; }(7));
+liczba zastosuj(funkcja(liczba -> liczba) f, liczba x) { oddaj f(x); }
+wypisz(zastosuj([&](liczba x) -> liczba { oddaj x - 1; }, 10));
+liczba licznik = 0;
+funkcja(-> nic) zwieksz = [&]() -> nic { licznik = licznik + 1; };
+zwieksz();
+zwieksz();
+wypisz(licznik);
+
+// funkcja zwracająca funkcję zwracającą funkcję
+funkcja(liczba -> funkcja(liczba -> liczba)) suma3(liczba a1) {
+    oddaj [&](liczba b1) -> funkcja(liczba -> liczba) {
+        oddaj [&](liczba c1) -> liczba { oddaj a1 + b1 + c1; };
+    };
+}
+wypisz(suma3(1)(20)(300));

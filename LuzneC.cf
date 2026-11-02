@@ -52,6 +52,7 @@ EInt.       Expr7 ::= Integer ;
 ETrue.      Expr7 ::= "no" ;
 EFalse.     Expr7 ::= "nie" "no" ;
 ENewArr.    Expr7 ::= "nowa" Type "[" Expr "]" ;
+ELambda.    Expr7 ::= "[" "&" "]" "(" [Arg] ")" "->" Type Block ;
 
 EApp.       Expr6 ::= Expr6 "(" [Expr] ")" ;
 EIndex.     Expr6 ::= Expr6 "[" Expr "]" ;

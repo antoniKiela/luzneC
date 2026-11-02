@@ -1,0 +1,5 @@
+liczba parzysta(liczba n) {
+    jak (n == 0) { oddaj 1; }
+    oddaj nieparzysta(n - 1);
+}
+liczba nieparzysta(liczba n) { oddaj parzysta(n - 1); }

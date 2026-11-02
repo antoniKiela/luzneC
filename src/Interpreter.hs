@@ -228,6 +228,8 @@ evalExpr (ENewArr pos t n) = do                          -- `nowa T[n]`: n warto
   k <- evalInt n
   when (k < 0) $ runtimeError pos ("ujemny rozmiar tablicy: " ++ show k)
   return (VArray (Seq.replicate (fromInteger k) (defaultValue t)))
+evalExpr (ELambda _ args t body) =                       -- `[&](..) -> T {..}`: domknięcie bieżącego ρ
+  asks (\env -> VFun env args t body)
 evalExpr (EIndex pos arr i) = do                         -- `t[i]`
   xs <- evalArray arr
   n <- evalInt i

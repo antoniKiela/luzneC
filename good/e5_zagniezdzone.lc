@@ -1,0 +1,38 @@
+// Zagnieżdżone funkcje ze statycznym wiązaniem
+liczba x = 1;
+nic poziom1() {
+    liczba x = 2;
+    nic poziom2() {
+        liczba x = 3;
+        liczba poziom3() { oddaj x; }          // widzi x z poziom2
+        wypisz(poziom3());
+    }
+    liczba czytaj() { oddaj x; }               // widzi x z poziom1
+    nic wywolaj(funkcja(-> liczba) f) {
+        liczba x = 100;
+        wypisz(f());                           // nie widzi x = 100
+    }
+    poziom2();
+    wywolaj(czytaj);
+}
+poziom1();
+wypisz(x);
+
+// funkcja zagnieżdżona modyfikuje zmienną otaczającą
+liczba suma(liczba n) {
+    liczba wynik = 0;
+    nic dodaj(liczba k) { wynik = wynik + k; }
+    lecimy (i = 1 do n) { dodaj(i); }
+    oddaj wynik;
+}
+wypisz(suma(10));
+
+// rekurencyjna funkcja zagnieżdżona
+liczba potega(liczba podstawa, liczba wykladnik) {
+    liczba pom(liczba k) {
+        jak (k == 0) { oddaj 1; }
+        oddaj podstawa * pom(k - 1);
+    }
+    oddaj pom(wykladnik);
+}
+wypisz(potega(2, 10));

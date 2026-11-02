@@ -163,15 +163,10 @@ checkStmt (SPrint _ es) = mapM_ printable es >> ask
       ty <- inferExpr e
       unless (isBasic ty) $
         typeError (hasPosition e) ("nie można wypisać wartości typu " ++ showTy ty)
--- Nazwa funkcji jest widoczna już w jej ciele (rekurencja). Parametry należą
--- do tego samego zasięgu co instrukcje z najbardziej zewnętrznego bloku ciała.
-checkStmt (SFnDef pos t f args (Blk _ body)) = do
-  let result = fromType t
-  unless (result == TyVoid) $ checkValueTy pos result
-  env <- declare pos f (TyFun (map argType args) result)
-  local (const env { tenvBlock = Set.empty, tenvReturn = Just result }) $ do
-    argsEnv <- inSequence checkArg args
-    local (const argsEnv) (void (inSequence checkStmt body))
+-- Nazwa funkcji jest widoczna już w jej ciele (rekurencja).
+checkStmt (SFnDef pos t f args body) = do
+  env <- declare pos f (funTy args t)
+  local (const env) (checkFunction pos args t body)
   return env
 checkStmt (SExp _ e) = inferExpr e >> ask
 checkStmt (SRet pos e) = do
@@ -188,6 +183,19 @@ checkStmt (SVRet pos) = do
     Just TyVoid -> return ()
     Just ty     -> typeError pos ("funkcja musi oddawać wartość typu " ++ showTy ty)
   ask
+
+funTy :: [Arg] -> Type -> Ty
+funTy args t = TyFun (map argType args) (fromType t)
+
+-- Ciało funkcji nazwanej lub lambdy. Parametry należą do tego samego zasięgu
+-- co instrukcje z najbardziej zewnętrznego bloku ciała.
+checkFunction :: BNFC'Position -> [Arg] -> Type -> Block -> TC ()
+checkFunction pos args t (Blk _ body) = do
+  let result = fromType t
+  unless (result == TyVoid) $ checkValueTy pos result
+  local (\env -> env { tenvBlock = Set.empty, tenvReturn = Just result }) $ do
+    argsEnv <- inSequence checkArg args
+    local (const argsEnv) (void (inSequence checkStmt body))
 
 argType :: Arg -> ParamTy
 argType (ValArg _ t _) = ByValue (fromType t)
@@ -269,6 +277,9 @@ inferExpr (ENewArr pos t n) = do                         -- `nowa T[n]`
   expect TyInt "rozmiar tablicy" n
   return (TyArray ty)
 inferExpr (EIndex pos arr i) = inferExpr arr >>= elementTy pos i
+inferExpr (ELambda pos args t body) = do                 -- `[&](..) -> T {..}`
+  checkFunction pos args t body
+  return (funTy args t)
 inferExpr (EApp pos f es) = do
   size <- isSize f
   if size then sizeTy else callTy

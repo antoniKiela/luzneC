@@ -1,0 +1,19 @@
+// Domknięcia: dwa niezależne liczniki; przechwycona zmienna żyje dłużej
+// niż wywołanie, które ją utworzyło, i jest współdzielona przez lokację
+funkcja(-> liczba) zrobLicznik() {
+    liczba c = 0;
+    liczba nastepny() { c = c + 1; oddaj c; }
+    oddaj nastepny;
+}
+funkcja(-> liczba) l1 = zrobLicznik();
+funkcja(-> liczba) l2 = zrobLicznik();
+wypisz(l1(), l1(), l2());
+wypisz(l1(), l2());
+
+// dwa domknięcia nad tą samą zmienną
+liczba wspolna = 0;
+nic dodaj(liczba k) { wspolna = wspolna + k; }
+funkcja(-> liczba) czytaj = [&]() -> liczba { oddaj wspolna; };
+dodaj(5);
+dodaj(2);
+wypisz(czytaj());
