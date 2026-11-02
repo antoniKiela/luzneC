@@ -1,4 +1,4 @@
-// E1: NWD algorytmem Euklidesa
+// NWD algorytmem Euklidesa
 liczba a1 = 48, b1 = 18;
 póki mamy (b1 != 0) { liczba t = b1; b1 = a1 % b1; a1 = t; }
 jak (a1 == 1 || a1 > 100) { wypisz(0); } a jak (a1 < 10) { wypisz(a1); } a jak nie to { wypisz(!no); }

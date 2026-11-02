@@ -1,4 +1,4 @@
-// E1: łańcuch jak / a jak / a jak nie to
+// łańcuch jak / a jak / a jak nie to
 liczba x = 0;
 póki mamy (x < 4) {
     jak (x == 0) { wypisz(0); }

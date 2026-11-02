@@ -1,4 +1,4 @@
-// E0: słowa kluczowe z „ó” przechodzą przez lekser
+// słowa kluczowe z „ó” przechodzą przez lekser
 /* komentarz
    wielowierszowy */
 liczba x = 1;

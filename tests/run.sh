@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# good/*.lc: kod 0 i stdout zgodny z *.out; bad/*.lc: kod 1.
+# good/code/X.lc: kod 0 i stdout zgodny z good/out/X.out; bad/*.lc: kod 1.
 cd "$(dirname "$0")/.." || exit 1
 pass=0; fail=0
 
-for f in good/*.lc; do
+for f in good/code/*.lc; do
   [ -e "$f" ] || continue
   out=$(./interpreter "$f" 2>/dev/null); code=$?
-  if [ $code -eq 0 ] && [ "$out" == "$(cat "${f%.lc}.out")" ]; then
+  if [ $code -eq 0 ] && [ "$out" == "$(cat "good/out/$(basename "$f" .lc).out")" ]; then
     pass=$((pass + 1))
   else
     echo "FAIL $f (kod $code)"; fail=$((fail + 1))

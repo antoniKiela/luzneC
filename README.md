@@ -30,7 +30,7 @@ Struktura repozytorium:
 - `src/TypeChecker.hs`: statyczna kontrola typów przed wykonaniem;
 - `src/Interpreter.hs`: interpreter;
 - `src/Errors.hs`: błędy i ich formatowanie;
-- `good/`, `bad/`, `tests/run.sh`: testy.
+- `good/code/*.lc` z oczekiwanym wyjściem w `good/out/*.out`, `bad/*.lc` (programy z błędem), `tests/run.sh`: testy.
 
 ## Słownik
 
@@ -108,21 +108,21 @@ Różnice względem artykułu:
 
 | Próg | Wymaganie | Cecha luźnegoC | Testy |
 |---|---|---|---|
-| 5 | zmienne, przypisanie, `if`, `while`, arytmetyka, porównania | `liczba x = 1;`, `jak`, `póki mamy` | `good/e1_*`, `bad/e1_*` |
-| 7 | funkcje z parametrami przez wartość, rekurencja | `liczba f(liczba n) {..}` | `good/e2_silnia`, `e2_fibonacci`, `e2_parametry`, `e2_procedura` |
-| 9 | `int` i `bool` z kontrolą typów, `if` z/bez `else`, `print` | `liczba`, `logika`, `a jak nie to`, `wypisz` | `good/e1_jak`, `bad/e1_warunek_liczba`, `bad/e1_zly_typ_*` |
-| 9 | (a) przekazywanie przez zmienną | `liczba& x` | `good/e3_zamien`, `bad/e3_wyrazenie_jako_ref` |
-| 9 | (b) pętla `for` w stylu Pascala | `lecimy` | `good/e3_lecimy`, `bad/e3_przypisanie_do_lecimy` |
-| 12 | przesłanianie i wiązanie statyczne | bloki i funkcje jako zasięgi | `good/e1_zasiegi`, `good/e4_wiazanie_statyczne` |
-| 12 | statyczne typowanie | faza `TypeChecker` | `bad/e1_*`–`bad/e5_*` (błędy typów) |
-| 12 | błędy wykonania | sekcja „Opis języka” | `bad/e1_dzielenie_zero`, `bad/e2_brak_oddaj`, `bad/e4_indeks_poza_tablica`, `bad/e4_ujemny_rozmiar`, `bad/e4_pusta_funkcja` |
-| 12 | funkcje zwracające wartość | `oddaj e;` | `good/e2_*` |
-| 12 | (b) tablice | `liczba[]`, `nowa`, `rozmiar` | `good/e4_sortowanie`, `e4_macierz`, `e4_kopiowanie`, `e4_tablica_funkcji` |
-| 12 | (e) funkcje jako parametry | `funkcja(liczba -> liczba) f` | `good/e4_funkcje_parametry`, `bad/e4_zly_typ_funkcji` |
-| 15 | zagnieżdżone funkcje ze statycznym wiązaniem | definicja funkcji jest instrukcją | `good/e5_zagniezdzone` |
-| 15 | (f) domknięcia, zwracanie funkcji | `funkcja(-> liczba) zrobLicznik()` | `good/e5_liczniki`, `good/e5_lambdy` |
-| 15 | (g) funkcje anonimowe | `[&](..) -> T {..}` | `good/e5_lambdy`, `good/e5_kombinacje` |
-| — | kombinacje cech | tablice tablic, tablice funkcji, funkcje zwracające tablice, `&` dla tablic i funkcji | `good/e4_macierz`, `e4_tablica_funkcji`, `e5_kombinacje` |
+| 5 | zmienne, przypisanie, `if`, `while`, arytmetyka, porównania | `liczba x = 1;`, `jak`, `póki mamy` | `good/code/nwd`, `priorytety`, `leniwe`, `komentarze`; `bad/warunek_poki`, `arytmetyka_logika` |
+| 7 | funkcje z parametrami przez wartość, rekurencja | `liczba f(liczba n) {..}` | `good/code/silnia`, `fibonacci`, `parametry`, `procedura` |
+| 9 | `int` i `bool` z kontrolą typów, `if` z/bez `else`, `print` | `liczba`, `logika`, `a jak nie to`, `wypisz` | `good/code/jak`; `bad/warunek_liczba`, `zly_typ_inicjalizacji`, `zly_typ_przypisania` |
+| 9 | (a) przekazywanie przez zmienną | `liczba& x` | `good/code/zamien`; `bad/wyrazenie_jako_ref` |
+| 9 | (b) pętla `for` w stylu Pascala | `lecimy` | `good/code/lecimy`; `bad/przypisanie_do_lecimy` |
+| 12 | przesłanianie i wiązanie statyczne | bloki i funkcje jako zasięgi | `good/code/zasiegi`, `wiazanie_statyczne` |
+| 12 | statyczne typowanie | faza `TypeChecker` | wszystkie programy z błędem typów w `bad/`, np. `bad/nieznana_zmienna`, `redeklaracja`, `porownanie_tablic` |
+| 12 | błędy wykonania | sekcja „Opis języka” | `bad/dzielenie_zero`, `brak_oddaj`, `indeks_poza_tablica`, `ujemny_rozmiar`, `pusta_funkcja` |
+| 12 | funkcje zwracające wartość | `oddaj e;` | `good/code/silnia`, `fibonacci` |
+| 12 | (b) tablice | `liczba[]`, `nowa`, `rozmiar` | `good/code/sortowanie`, `macierz`, `kopiowanie`, `tablica_funkcji` |
+| 12 | (e) funkcje jako parametry | `funkcja(liczba -> liczba) f` | `good/code/funkcje_parametry`; `bad/zly_typ_funkcji` |
+| 15 | zagnieżdżone funkcje ze statycznym wiązaniem | definicja funkcji jest instrukcją | `good/code/zagniezdzone` |
+| 15 | (f) domknięcia, zwracanie funkcji | `funkcja(-> liczba) zrobLicznik()` | `good/code/liczniki`, `lambdy` |
+| 15 | (g) funkcje anonimowe | `[&](..) -> T {..}` | `good/code/lambdy`, `kombinacje` |
+| — | kombinacje cech | tablice tablic, tablice funkcji, funkcje zwracające tablice, `&` dla tablic i funkcji | `good/code/macierz`, `tablica_funkcji`, `kombinacje` |
 
 ## Źródła
 
